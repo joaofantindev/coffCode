@@ -873,18 +873,20 @@
       return;
     }
     clearTerminal();
-    appendTerminal('Iniciando terminal...', 'term-dim');
+    appendTerminal('Iniciando terminal do sistema...', 'term-dim');
     appendTerminal('\n');
     try {
-      await tauriInvoke('terminal_start', {
+      const shell = await tauriInvoke('terminal_start', {
         cwd: workspacePath || null,
         cols: 100,
         rows: 24
       });
       terminalReady = true;
       clearTerminal();
-      appendTerminal('CoffCode terminal pronto. ', 'term-accent');
-      appendTerminal('Use Ruby, Python, C++/g++ à vontade.\n\n', 'term-dim');
+      appendTerminal('Terminal do sistema conectado', 'term-accent');
+      appendTerminal(shell ? ` (${shell})` : '', 'term-dim');
+      appendTerminal('\n', 'term-dim');
+      appendTerminal('Pronto para usar Ruby, Python, C++ e comandos do seu ambiente.\n\n', 'term-dim');
       fitTerminal();
     } catch (e) {
       terminalReady = false;
