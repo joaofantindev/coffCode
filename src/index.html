@@ -11,6 +11,59 @@
 </head>
 <body>
   <div class="app" id="app" data-theme="green" data-mode="dark">
+    <!-- Menu bar (VSCode-like) -->
+    <nav class="menubar" aria-label="Menu principal">
+      <div class="menubar-left">
+        <div class="menu-item-wrap">
+          <button class="menu-item" id="menu-file-btn" aria-haspopup="true" aria-expanded="false">File</button>
+          <div class="menu-dropdown" id="menu-file-dropdown" role="menu" aria-label="File">
+            <button class="menu-action" id="menu-new-file" role="menuitem"><span>Novo Arquivo</span><kbd>Ctrl+N</kbd></button>
+            <button class="menu-action" id="menu-new-project" role="menuitem"><span>Novo Projeto...</span></button>
+            <div class="menu-sep"></div>
+            <button class="menu-action" id="menu-open-file" role="menuitem"><span>Abrir Arquivo...</span><kbd>Ctrl+O</kbd></button>
+            <button class="menu-action" id="menu-open-project" role="menuitem"><span>Abrir Pasta/Projeto...</span><kbd>Ctrl+K</kbd></button>
+            <div class="menu-sep"></div>
+            <button class="menu-action" id="menu-save" role="menuitem"><span>Salvar</span><kbd>Ctrl+S</kbd></button>
+            <button class="menu-action" id="menu-close-tab" role="menuitem"><span>Fechar Arquivo</span></button>
+            <div class="menu-sep"></div>
+            <button class="menu-action" id="menu-welcome" role="menuitem"><span>Tela Inicial</span></button>
+          </div>
+        </div>
+        <div class="menu-item-wrap">
+          <button class="menu-item" id="menu-edit-btn" aria-haspopup="true" aria-expanded="false">Edit</button>
+          <div class="menu-dropdown" id="menu-edit-dropdown" role="menu" aria-label="Edit">
+            <button class="menu-action" id="menu-select-all" role="menuitem"><span>Selecionar Tudo</span><kbd>Ctrl+A</kbd></button>
+          </div>
+        </div>
+        <div class="menu-item-wrap">
+          <button class="menu-item" id="menu-view-btn" aria-haspopup="true" aria-expanded="false">View</button>
+          <div class="menu-dropdown" id="menu-view-dropdown" role="menu" aria-label="View">
+            <button class="menu-action" id="menu-toggle-theme" role="menuitem"><span>Alternar Claro/Escuro</span></button>
+            <button class="menu-action" id="menu-focus-terminal" role="menuitem"><span>Focar Terminal</span></button>
+          </div>
+        </div>
+        <div class="menu-item-wrap">
+          <button class="menu-item" id="menu-terminal-btn" aria-haspopup="true" aria-expanded="false">Terminal</button>
+          <div class="menu-dropdown" id="menu-terminal-dropdown" role="menu" aria-label="Terminal">
+            <button class="menu-action" id="menu-terminal-new" role="menuitem"><span>Novo/Reiniciar Terminal</span></button>
+            <button class="menu-action" id="menu-terminal-clear" role="menuitem"><span>Limpar Terminal</span></button>
+          </div>
+        </div>
+        <div class="menu-item-wrap">
+          <button class="menu-item" id="menu-help-btn" aria-haspopup="true" aria-expanded="false">Help</button>
+          <div class="menu-dropdown" id="menu-help-dropdown" role="menu" aria-label="Help">
+            <button class="menu-action" id="menu-about" role="menuitem"><span>Sobre o CoffCode</span></button>
+          </div>
+        </div>
+      </div>
+      <div class="menubar-center">
+        <span class="menubar-title">CoffCode</span>
+      </div>
+      <div class="menubar-right">
+        <span class="menubar-hint">dev cozy editor</span>
+      </div>
+    </nav>
+
     <!-- Top bar -->
     <header class="topbar">
       <div class="topbar-left">
@@ -141,6 +194,137 @@
         <span class="status-item cozy">feito para devs</span>
       </div>
     </footer>
+  </div>
+
+  <!-- Welcome / Start screen -->
+  <div class="welcome-overlay" id="welcome-overlay">
+    <div class="welcome-card panel">
+      <div class="welcome-head">
+        <div class="welcome-brand">
+          <div class="brand-mark" aria-hidden="true"><span class="brand-dot"></span></div>
+          <div>
+            <p class="welcome-kicker">Bem-vindo ao</p>
+            <h1 class="welcome-title">CoffCode</h1>
+            <p class="welcome-sub">Um editor dev cozy para Ruby/Rails, Python e C++.</p>
+          </div>
+        </div>
+        <button class="icon-btn" id="btn-welcome-close" title="Fechar tela inicial">×</button>
+      </div>
+
+      <div class="welcome-grid">
+        <section class="welcome-section">
+          <p class="welcome-section-title">Começar</p>
+          <div class="welcome-actions">
+            <button class="welcome-action" id="welcome-new-project">
+              <span class="welcome-action-icon">＋</span>
+              <span class="welcome-action-body">
+                <span class="welcome-action-title">Criar projeto</span>
+                <span class="welcome-action-desc">Gera a estrutura inicial (Rails, Ruby, Python ou C++)</span>
+              </span>
+            </button>
+            <button class="welcome-action" id="welcome-open-project">
+              <span class="welcome-action-icon">⌂</span>
+              <span class="welcome-action-body">
+                <span class="welcome-action-title">Abrir projeto</span>
+                <span class="welcome-action-desc">Escolha uma pasta existente para trabalhar</span>
+              </span>
+            </button>
+            <button class="welcome-action" id="welcome-new-file">
+              <span class="welcome-action-icon">✎</span>
+              <span class="welcome-action-body">
+                <span class="welcome-action-title">Criar arquivo</span>
+                <span class="welcome-action-desc">Crie um arquivo Ruby, Python ou C++ com template</span>
+              </span>
+            </button>
+            <button class="welcome-action" id="welcome-open-file">
+              <span class="welcome-action-icon">↗</span>
+              <span class="welcome-action-body">
+                <span class="welcome-action-title">Abrir arquivo</span>
+                <span class="welcome-action-desc">Abra um arquivo pelo caminho</span>
+              </span>
+            </button>
+          </div>
+        </section>
+
+        <section class="welcome-section">
+          <p class="welcome-section-title">Dica</p>
+          <div class="welcome-tip">
+            <p class="welcome-tip-title">Abra pelo terminal</p>
+            <p class="welcome-tip-text">Use <code>coff .</code> dentro de uma pasta para abrir o projeto direto no CoffCode.</p>
+            <div class="welcome-tip-code">coff .</div>
+          </div>
+          <div class="welcome-tip subtle">
+            <p class="welcome-tip-title">Fluxo rápido</p>
+            <p class="welcome-tip-text">O botão <strong>Rodar</strong> salva e executa o arquivo atual (Ruby/Python/C++/C/JS).</p>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: New/Open Project/File -->
+  <div class="modal-overlay" id="modal-overlay" style="display:none;">
+    <div class="modal panel" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <div>
+          <p class="modal-kicker" id="modal-kicker">CoffCode</p>
+          <h2 class="modal-title" id="modal-title">Modal</h2>
+          <p class="modal-sub" id="modal-sub"></p>
+        </div>
+        <button class="icon-btn" id="modal-close" title="Fechar">×</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="modal-field" id="field-kind">
+          <label class="modal-label" id="label-kind">Tipo</label>
+          <div class="choice-grid" id="kind-choices">
+            <button class="choice-card" data-kind="ruby">
+              <span class="choice-icon">◆</span>
+              <span class="choice-title">Ruby</span>
+              <span class="choice-desc">Script/projeto Ruby</span>
+            </button>
+            <button class="choice-card" data-kind="rails">
+              <span class="choice-icon">R</span>
+              <span class="choice-title">Rails</span>
+              <span class="choice-desc">App com rails new</span>
+            </button>
+            <button class="choice-card" data-kind="python">
+              <span class="choice-icon">◎</span>
+              <span class="choice-title">Python</span>
+              <span class="choice-desc">Script/projeto Python</span>
+            </button>
+            <button class="choice-card" data-kind="cpp">
+              <span class="choice-icon">⬡</span>
+              <span class="choice-title">C++</span>
+              <span class="choice-desc">main.cpp + CMake</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="modal-field" id="field-name">
+          <label class="modal-label" for="modal-name" id="label-name">Nome</label>
+          <input id="modal-name" class="modal-input" type="text" placeholder="meu_projeto" />
+        </div>
+
+        <div class="modal-field" id="field-location">
+          <label class="modal-label" for="modal-location" id="label-location">Local</label>
+          <input id="modal-location" class="modal-input" type="text" placeholder="/home/usuario/projetos" />
+          <p class="modal-help" id="modal-help">Dica: você pode usar ~ no caminho.</p>
+        </div>
+
+        <div class="modal-field" id="field-path">
+          <label class="modal-label" for="modal-path" id="label-path">Caminho</label>
+          <input id="modal-path" class="modal-input" type="text" placeholder="/caminho/para/arquivo_ou_pasta" />
+        </div>
+
+        <div class="modal-status" id="modal-status" style="display:none;"></div>
+      </div>
+
+      <div class="modal-foot">
+        <button class="btn btn-ghost" id="modal-cancel">Cancelar</button>
+        <button class="btn btn-primary" id="modal-confirm">Confirmar</button>
+      </div>
+    </div>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
