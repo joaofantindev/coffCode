@@ -253,6 +253,15 @@
   }
 
   async function openWorkspacePath(path) {
+    if (!invoke) {
+      showToast('Disponível no app Tauri.');
+      return;
+    }
+    const resolved = await tauriInvoke('path_exists', { path }).catch(() => true);
+    // path_exists returns bool; if false we still try to open to show error
+    if (resolved === false) {
+      throw new Error('Caminho não encontrado: ' + path);
+    }
     workspacePath = path;
     const name = basename(workspacePath) || 'projeto';
     workspaceNameEl.textContent = name;
@@ -263,11 +272,9 @@
     expandedDirs.clear();
     expandedDirs.add(workspacePath);
     await refreshTree();
-    if (terminalReady) {
+    // Reinicia terminal no novo diretório
+    if (invoke) {
       await restartTerminal();
-    } else {
-      // se ainda não iniciou, só atualiza cwd visual
-      terminalCwdEl.textContent = workspacePath;
     }
     saveState();
   }
