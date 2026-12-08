@@ -21,6 +21,9 @@
   let terminalReady = false;
   let activeTheme = 'green';
   let activeMode = 'dark';
+  let modalContext = null; // 'create-project' | 'open-project' | 'create-file' | 'open-file'
+  let selectedKind = 'ruby';
+  let homeDir = '';
 
   // -------------------------
   // Elementos
@@ -53,6 +56,35 @@
   const btnTerminalSend = document.getElementById('btn-terminal-send');
   const btnClearTerminal = document.getElementById('btn-clear-terminal');
   const btnRestartTerminal = document.getElementById('btn-restart-terminal');
+
+  // Welcome / modal / menu
+  const welcomeOverlay = document.getElementById('welcome-overlay');
+  const btnWelcomeClose = document.getElementById('btn-welcome-close');
+  const welcomeNewProject = document.getElementById('welcome-new-project');
+  const welcomeOpenProject = document.getElementById('welcome-open-project');
+  const welcomeNewFile = document.getElementById('welcome-new-file');
+  const welcomeOpenFile = document.getElementById('welcome-open-file');
+
+  const modalOverlay = document.getElementById('modal-overlay');
+  const modalTitle = document.getElementById('modal-title');
+  const modalSub = document.getElementById('modal-sub');
+  const modalKicker = document.getElementById('modal-kicker');
+  const modalClose = document.getElementById('modal-close');
+  const modalCancel = document.getElementById('modal-cancel');
+  const modalConfirm = document.getElementById('modal-confirm');
+  const modalStatus = document.getElementById('modal-status');
+  const fieldKind = document.getElementById('field-kind');
+  const fieldName = document.getElementById('field-name');
+  const fieldLocation = document.getElementById('field-location');
+  const fieldPath = document.getElementById('field-path');
+  const modalName = document.getElementById('modal-name');
+  const modalLocation = document.getElementById('modal-location');
+  const modalPath = document.getElementById('modal-path');
+  const labelName = document.getElementById('label-name');
+  const labelLocation = document.getElementById('label-location');
+  const labelPath = document.getElementById('label-path');
+  const kindChoices = document.getElementById('kind-choices');
+  const modalHelp = document.getElementById('modal-help');
 
   // -------------------------
   // Utilitários
@@ -220,6 +252,26 @@
     return invoke(cmd, args);
   }
 
+  async function openWorkspacePath(path) {
+    workspacePath = path;
+    const name = basename(workspacePath) || 'projeto';
+    workspaceNameEl.textContent = name;
+    workspacePathEl.textContent = workspacePath;
+    terminalCwdEl.textContent = workspacePath;
+    statusProjectEl.textContent = name;
+    document.title = `CoffCode — ${name}`;
+    expandedDirs.clear();
+    expandedDirs.add(workspacePath);
+    await refreshTree();
+    if (terminalReady) {
+      await restartTerminal();
+    } else {
+      // se ainda não iniciou, só atualiza cwd visual
+      terminalCwdEl.textContent = workspacePath;
+    }
+    saveState();
+  }
+
   async function loadWorkspace() {
     if (!invoke) {
       workspacePath = '(modo navegador)';
@@ -323,6 +375,259 @@
       fileTreeEl.appendChild(row);
     });
   }
+  // -------------------------
+  // Welcome / Modal / Menu
+  // -------------------------
+  function showWelcome(show) {
+    welcomeOverlay.classList.toggle('hidden', !show);
+  }
+
+  function closeAllMenus() {
+    document.querySelectorAll('.menu-dropdown').forEach(el => el.classList.remove('show'));
+    document.querySelectorAll('.menu-item').forEach(el => {
+      el.classList.remove('is-open');
+      el.setAttribute('aria-expanded', 'false');
+    });
+  }
+
+  function openMenu(menuId, btnId) {
+    const menu = document.getElementById(menuId);
+    const btn = document.getElementById(btnId);
+    const isOpen = menu.classList.contains('show');
+    closeAllMenus();
+    if (!isOpen) {
+      menu.classList.add('show');
+      btn.classList.add('is-open');
+      btn.setAttribute('aria-expanded', 'true');
+    }
+  }
+
+  function setModalStatus(msg, type) {
+    if (!msg) {
+      modalStatus.style.display = 'none';
+      modalStatus.textContent = '';
+      modalStatus.className = 'modal-status';
+      return;
+    }
+    modalStatus.style.display = 'block';
+    modalStatus.textContent = msg;
+    modalStatus.className = 'modal-status' + (type ? ' is-' + type : '');
+  }
+
+  function setKind(kind) {
+    selectedKind = kind;
+    kindChoices.querySelectorAll('.choice-card[data-kind]').forEach(btn => {
+      btn.classList.toggle('is-active', btn.dataset.kind === kind);
+    });
+  }
+
+  function updateKindVisibility() {
+    const showKind = modalContext === 'create-project' || modalContext === 'create-file';
+    fieldKind.style.display = showKind ? 'block' : 'none';
+    // rails option only for project creation
+    kindChoices.querySelectorAll('[data-kind="rails"]').forEach(el => {
+      el.style.display = (modalContext === 'create-project') ? 'block' : 'none';
+    });
+    if (modalContext === 'create-file' && selectedKind === 'rails') setKind('ruby');
+  }
+
+  function openModal(context) {
+    modalContext = context;
+    setModalStatus('', null);
+    modalConfirm.disabled = false;
+    modalConfirm.textContent = 'Confirmar';
+
+    updateKindVisibility();
+
+    if (context === 'create-project') {
+      modalKicker.textContent = 'Novo projeto';
+      modalTitle.textContent = 'Criar projeto';
+      modalSub.textContent = 'Escolha a linguagem, o nome e onde o projeto será criado.';
+      labelName.textContent = 'Nome do projeto';
+      modalName.placeholder = 'meu_projeto';
+      modalName.value = '';
+      fieldName.style.display = 'block';
+      fieldLocation.style.display = 'block';
+      fieldPath.style.display = 'none';
+      labelLocation.textContent = 'Pasta onde criar';
+      modalLocation.value = (workspacePath && workspacePath !== '(modo navegador)') ? dirname(workspacePath) : (homeDir || '');
+      modalHelp.textContent = 'O CoffCode vai criar a pasta do projeto automaticamente.';
+      setKind(selectedKind || 'ruby');
+      modalConfirm.textContent = 'Criar projeto';
+    } else if (context === 'open-project') {
+      modalKicker.textContent = 'Abrir';
+      modalTitle.textContent = 'Abrir projeto';
+      modalSub.textContent = 'Informe o caminho da pasta do projeto.';
+      fieldName.style.display = 'none';
+      fieldLocation.style.display = 'none';
+      fieldPath.style.display = 'block';
+      labelPath.textContent = 'Caminho da pasta';
+      modalPath.placeholder = '/home/usuario/meu-projeto';
+      modalPath.value = '';
+      modalConfirm.textContent = 'Abrir pasta';
+    } else if (context === 'create-file') {
+      modalKicker.textContent = 'Novo arquivo';
+      modalTitle.textContent = 'Criar arquivo';
+      modalSub.textContent = 'Escolha o tipo, o nome e o local do arquivo.';
+      labelName.textContent = 'Nome do arquivo';
+      modalName.placeholder = 'main';
+      modalName.value = '';
+      fieldName.style.display = 'block';
+      fieldLocation.style.display = 'block';
+      fieldPath.style.display = 'none';
+      labelLocation.textContent = 'Pasta do arquivo';
+      modalLocation.value = workspacePath && workspacePath !== '(modo navegador)' ? workspacePath : (homeDir || '');
+      modalHelp.textContent = 'A extensão será adicionada automaticamente se você não informar.';
+      if (selectedKind === 'rails') setKind('ruby');
+      modalConfirm.textContent = 'Criar arquivo';
+    } else if (context === 'open-file') {
+      modalKicker.textContent = 'Abrir';
+      modalTitle.textContent = 'Abrir arquivo';
+      modalSub.textContent = 'Informe o caminho do arquivo para abrir no editor.';
+      fieldName.style.display = 'none';
+      fieldLocation.style.display = 'none';
+      fieldPath.style.display = 'block';
+      labelPath.textContent = 'Caminho do arquivo';
+      modalPath.placeholder = '/home/usuario/projeto/main.py';
+      modalPath.value = '';
+      modalConfirm.textContent = 'Abrir arquivo';
+    }
+
+    modalOverlay.style.display = 'flex';
+    setTimeout(() => {
+      const focusEl = (context === 'open-project' || context === 'open-file') ? modalPath : modalName;
+      if (focusEl && focusEl.offsetParent !== null) focusEl.focus();
+    }, 30);
+  }
+
+  function closeModal() {
+    modalOverlay.style.display = 'none';
+    modalContext = null;
+    setModalStatus('', null);
+    modalConfirm.disabled = false;
+  }
+
+  async function handleModalConfirm() {
+    if (!invoke) {
+      setModalStatus('Esta ação está disponível no app desktop (Tauri).', 'error');
+      return;
+    }
+    try {
+      modalConfirm.disabled = true;
+      setModalStatus('Processando...', null);
+
+      if (modalContext === 'create-project') {
+        const name = modalName.value.trim();
+        const parent = modalLocation.value.trim();
+        if (!name) throw new Error('Informe o nome do projeto.');
+        if (!parent) throw new Error('Informe a pasta onde criar o projeto.');
+        setModalStatus('Criando projeto... isso pode levar alguns segundos.', null);
+        const res = await tauriInvoke('scaffold_project', { kind: selectedKind, name, parentDir: parent });
+        if (res.command_output && res.command_output.trim()) {
+          appendTerminal(`\n[scaffold] ${res.command_output.trim()}\n`, 'term-dim');
+        }
+        await openWorkspacePath(res.project_path);
+        if (res.main_file) {
+          await openFile(res.main_file);
+        } else {
+          await refreshTree();
+        }
+        closeModal();
+        showWelcome(false);
+        showToast('Projeto criado com sucesso');
+        return;
+      }
+
+      if (modalContext === 'open-project') {
+        const pth = modalPath.value.trim();
+        if (!pth) throw new Error('Informe o caminho da pasta.');
+        await openWorkspacePath(pth);
+        closeModal();
+        showWelcome(false);
+        showToast('Projeto aberto');
+        return;
+      }
+
+      if (modalContext === 'create-file') {
+        const name = modalName.value.trim();
+        const dir = modalLocation.value.trim();
+        if (!name) throw new Error('Informe o nome do arquivo.');
+        if (!dir) throw new Error('Informe a pasta do arquivo.');
+        const filePath = await tauriInvoke('scaffold_file', { kind: selectedKind, name, dir });
+        // se a pasta do arquivo está dentro do workspace, só atualiza; senão abre a pasta do arquivo como workspace
+        if (!workspacePath || workspacePath === '(modo navegador)') {
+          await openWorkspacePath(dir);
+        } else {
+          await refreshTree();
+        }
+        await openFile(filePath);
+        closeModal();
+        showWelcome(false);
+        showToast('Arquivo criado');
+        return;
+      }
+
+      if (modalContext === 'open-file') {
+        const pth = modalPath.value.trim();
+        if (!pth) throw new Error('Informe o caminho do arquivo.');
+        // abre o diretório pai como workspace para dar contexto
+        const parent = dirname(pth);
+        if (!workspacePath || workspacePath === '(modo navegador)') {
+          await openWorkspacePath(parent);
+        }
+        await openFile(pth);
+        closeModal();
+        showWelcome(false);
+        showToast('Arquivo aberto');
+        return;
+      }
+    } catch (e) {
+      const msg = String(e).replace(/^Error:\s*/,'');
+      setModalStatus(msg, 'error');
+      appendTerminal(`\n[erro] ${msg}\n`, 'term-error');
+    } finally {
+      modalConfirm.disabled = false;
+      if (modalContext === 'create-project') modalConfirm.textContent = 'Criar projeto';
+      else if (modalContext === 'open-project') modalConfirm.textContent = 'Abrir pasta';
+      else if (modalContext === 'create-file') modalConfirm.textContent = 'Criar arquivo';
+      else if (modalContext === 'open-file') modalConfirm.textContent = 'Abrir arquivo';
+      else modalConfirm.textContent = 'Confirmar';
+    }
+  }
+
+  function setupMenuActions() {
+    const pairs = [
+      ['menu-file-btn', 'menu-file-dropdown'],
+      ['menu-edit-btn', 'menu-edit-dropdown'],
+      ['menu-view-btn', 'menu-view-dropdown'],
+      ['menu-terminal-btn', 'menu-terminal-dropdown'],
+      ['menu-help-btn', 'menu-help-dropdown'],
+    ];
+    pairs.forEach(([btnId, menuId]) => {
+      const btn = document.getElementById(btnId);
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openMenu(menuId, btnId);
+      });
+    });
+    document.addEventListener('click', () => closeAllMenus());
+
+    document.getElementById('menu-new-file').addEventListener('click', () => { closeAllMenus(); openModal('create-file'); });
+    document.getElementById('menu-new-project').addEventListener('click', () => { closeAllMenus(); openModal('create-project'); });
+    document.getElementById('menu-open-file').addEventListener('click', () => { closeAllMenus(); openModal('open-file'); });
+    document.getElementById('menu-open-project').addEventListener('click', () => { closeAllMenus(); openModal('open-project'); });
+    document.getElementById('menu-save').addEventListener('click', () => { closeAllMenus(); saveActiveFile(); });
+    document.getElementById('menu-close-tab').addEventListener('click', () => { closeAllMenus(); const f = getActiveFile(); if (f) closeFile(f.path); });
+    document.getElementById('menu-welcome').addEventListener('click', () => { closeAllMenus(); showWelcome(true); });
+
+    document.getElementById('menu-select-all').addEventListener('click', () => { closeAllMenus(); editorEl.focus(); editorEl.select(); });
+    document.getElementById('menu-toggle-theme').addEventListener('click', () => { closeAllMenus(); setMode(activeMode === 'dark' ? 'light' : 'dark'); });
+    document.getElementById('menu-focus-terminal').addEventListener('click', () => { closeAllMenus(); terminalInputEl.focus(); });
+    document.getElementById('menu-terminal-new').addEventListener('click', () => { closeAllMenus(); restartTerminal(); });
+    document.getElementById('menu-terminal-clear').addEventListener('click', () => { closeAllMenus(); clearTerminal(); });
+    document.getElementById('menu-about').addEventListener('click', () => { closeAllMenus(); showToast('CoffCode • editor cozy para Ruby, Python e C++'); });
+  }
+
   // -------------------------
   // Editor / tabs
   // -------------------------
@@ -665,6 +970,29 @@
   // Eventos
   // -------------------------
   function bindEvents() {
+    setupMenuActions();
+
+    // Welcome
+    btnWelcomeClose.addEventListener('click', () => showWelcome(false));
+    welcomeNewProject.addEventListener('click', () => openModal('create-project'));
+    welcomeOpenProject.addEventListener('click', () => openModal('open-project'));
+    welcomeNewFile.addEventListener('click', () => openModal('create-file'));
+    welcomeOpenFile.addEventListener('click', () => openModal('open-file'));
+
+    // Modal
+    modalClose.addEventListener('click', closeModal);
+    modalCancel.addEventListener('click', closeModal);
+    modalConfirm.addEventListener('click', handleModalConfirm);
+    modalOverlay.addEventListener('click', (e) => { if (e.target === modalOverlay) closeModal(); });
+    kindChoices.addEventListener('click', (e) => {
+      const btn = e.target.closest('.choice-card[data-kind]');
+      if (!btn) return;
+      setKind(btn.dataset.kind);
+      // ajuda visual: tema sugerido pelo tipo
+      const t = { ruby: 'red', rails: 'red', python: 'purple', cpp: 'blue' }[btn.dataset.kind];
+      if (t) setTheme(t);
+    });
+
     // Mode/theme
     document.querySelectorAll('.mini-pill[data-mode]').forEach(btn => {
       btn.addEventListener('click', () => setMode(btn.dataset.mode));
@@ -675,7 +1003,7 @@
 
     // File actions
     btnRefreshTree.addEventListener('click', refreshTree);
-    btnNewFile.addEventListener('click', createNewFile);
+    btnNewFile.addEventListener('click', () => openModal('create-file'));
     btnSave.addEventListener('click', saveActiveFile);
     btnRun.addEventListener('click', runActiveFile);
 
@@ -763,9 +1091,26 @@
 
     // Global shortcuts
     document.addEventListener('keydown', (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-        // handled in editor too, but prevent browser save
+      const key = (e.key || '').toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && key === 's') {
         e.preventDefault();
+        saveActiveFile();
+      }
+      if ((e.ctrlKey || e.metaKey) && key === 'o') {
+        e.preventDefault();
+        openModal('open-file');
+      }
+      if ((e.ctrlKey || e.metaKey) && key === 'n') {
+        e.preventDefault();
+        openModal('create-file');
+      }
+      if ((e.ctrlKey || e.metaKey) && key === 'k') {
+        e.preventDefault();
+        openModal('open-project');
+      }
+      if (key === 'escape') {
+        if (modalOverlay.style.display !== 'none') closeModal();
+        closeAllMenus();
       }
     });
   }
@@ -788,7 +1133,7 @@
     if (state.mode) setMode(state.mode);
     if (state.theme) setTheme(state.theme);
 
-    if (!invoke) return;
+    if (!invoke) return { restored: false };
 
     // Abre arquivos anteriores (melhor esforço)
     const files = Array.isArray(state.openFiles) ? state.openFiles : [];
@@ -808,6 +1153,7 @@
     } else if (openFiles.length > 0) {
       activeFilePath = openFiles[0].path;
     }
+    return { restored: openFiles.length > 0, lastWorkspace: state.lastWorkspace || null };
   }
 
   async function init() {
@@ -817,9 +1163,14 @@
     const state = loadState();
     setMode(state.mode || 'dark');
     setTheme(state.theme || 'green');
+    setKind('ruby');
+
+    if (invoke) {
+      try { homeDir = await tauriInvoke('get_home_dir'); } catch (e) { homeDir = ''; }
+    }
 
     await loadWorkspace();
-    await restoreOpenFiles();
+    const restored = await restoreOpenFiles();
 
     // Se nenhum arquivo foi restaurado, tenta abrir algo útil
     if (invoke && openFiles.length === 0 && tree.length > 0) {
@@ -835,13 +1186,16 @@
     await setupTauriListeners();
     await startTerminal();
 
-    // Se arquivo ativo define linguagem, sugere tema (só se usuário não tinha salvo tema? mantemos salvo)
-    // Mas aplicamos sugestão inicial se não houver preferência explícita.
+    // Sugestão inicial de tema pela linguagem ativa (se não salvo)
     const saved = loadState();
     if (!saved.theme) {
       const f = getActiveFile();
       if (f) syncThemeWithFile(f);
     }
+
+    // Tela inicial: mostra se não há arquivos abertos (ou preview)
+    const shouldShowWelcome = !invoke || openFiles.length === 0;
+    showWelcome(shouldShowWelcome);
   }
 
   if (document.readyState === 'loading') {
