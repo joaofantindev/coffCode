@@ -530,10 +530,10 @@
         if (!parent) throw new Error('Informe a pasta onde criar o projeto.');
         setModalStatus('Criando projeto... isso pode levar alguns segundos.', null);
         const res = await tauriInvoke('scaffold_project', { kind: selectedKind, name, parentDir: parent });
-        if (res.command_output && res.command_output.trim()) {
-          appendTerminal(`\n[scaffold] ${res.command_output.trim()}\n`, 'term-dim');
-        }
         await openWorkspacePath(res.project_path);
+        if (res.command_output && res.command_output.trim()) {
+          appendTerminal(`[scaffold] ${res.command_output.trim()}\n\n`, 'term-dim');
+        }
         if (res.main_file) {
           await openFile(res.main_file);
         } else {
@@ -1207,9 +1207,8 @@
       if (f) syncThemeWithFile(f);
     }
 
-    // Tela inicial: mostra se não há arquivos abertos (ou preview)
-    const shouldShowWelcome = !invoke || openFiles.length === 0;
-    showWelcome(shouldShowWelcome);
+    // Tela inicial ao iniciar
+    showWelcome(true);
   }
 
   if (document.readyState === 'loading') {
