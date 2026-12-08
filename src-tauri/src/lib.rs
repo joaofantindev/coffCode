@@ -3,11 +3,11 @@ use serde::Serialize;
 use std::{
     fs,
     io::{Read, Write},
-    path::{Path, PathBuf},
+    path::PathBuf,
     sync::{Arc, Mutex},
     thread,
 };
-use tauri::{Emitter, Manager, State};
+use tauri::{Emitter, State};
 
 struct TerminalState {
     writer: Arc<Mutex<Option<Box<dyn Write + Send>>>>,
