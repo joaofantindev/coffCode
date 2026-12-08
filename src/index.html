@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CoffCode</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app" id="app" data-theme="green" data-mode="dark">
+    <!-- Top bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-mark" aria-hidden="true"><span class="brand-dot"></span></div>
+        <div class="brand-text">
+          <span class="brand-name">CoffCode</span>
+          <span class="brand-sub" id="workspace-name">abrindo projeto...</span>
+        </div>
+        <div class="workspace-pill" id="workspace-pill" title="Pasta do projeto">
+          <span class="workspace-pill-dot"></span>
+          <span class="workspace-pill-text" id="workspace-path">.</span>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <div class="mode-switch-mini" aria-label="Aparência">
+          <button class="mini-pill is-active" id="mode-dark-btn" data-mode="dark">Escuro</button>
+          <button class="mini-pill" id="mode-light-btn" data-mode="light">Claro</button>
+        </div>
+        <div class="theme-dots" aria-label="Cor de destaque">
+          <button class="theme-dot-btn is-active" data-theme="green" id="theme-green" title="Verde (Ruby/geral)"><span class="dot dot-green"></span></button>
+          <button class="theme-dot-btn" data-theme="blue" id="theme-blue" title="Azul (C++)"><span class="dot dot-blue"></span></button>
+          <button class="theme-dot-btn" data-theme="purple" id="theme-purple" title="Roxo (Python)"><span class="dot dot-purple"></span></button>
+          <button class="theme-dot-btn" data-theme="red" id="theme-red" title="Vermelho (Ruby/Rails)"><span class="dot dot-red"></span></button>
+        </div>
+        <button class="btn btn-primary btn-small" id="btn-run">
+          <span class="btn-icon-play">▶</span> Rodar
+        </button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <!-- Sidebar / Explorer -->
+      <aside class="sidebar">
+        <div class="sidebar-head">
+          <div>
+            <p class="sidebar-title">Explorador</p>
+            <p class="sidebar-sub">Arquivos do projeto</p>
+          </div>
+          <button class="icon-btn" id="btn-refresh-tree" title="Atualizar">↻</button>
+        </div>
+
+        <div class="sidebar-actions">
+          <button class="btn btn-ghost btn-block" id="btn-new-file">+ Novo arquivo</button>
+        </div>
+
+        <div class="file-tree" id="file-tree" aria-label="Árvore de arquivos">
+          <!-- via JS -->
+        </div>
+
+        <div class="sidebar-foot">
+          <p class="sidebar-foot-label">Linguagem ativa</p>
+          <div class="lang-badge" id="lang-badge">
+            <span class="lang-badge-dot"></span>
+            <span class="lang-badge-text" id="lang-badge-text">Texto</span>
+          </div>
+          <p class="sidebar-foot-hint" id="lang-hint">Abra um arquivo para começar.</p>
+        </div>
+      </aside>
+
+      <!-- Main editor area -->
+      <main class="main">
+        <div class="editor-pane panel">
+          <div class="tabs-bar" id="tabs-bar">
+            <div class="tabs" id="tabs">
+              <!-- tabs -->
+            </div>
+            <div class="tabs-bar-right">
+              <span class="file-status" id="file-status">Sem alterações</span>
+              <button class="btn btn-primary btn-small" id="btn-save">Salvar</button>
+            </div>
+          </div>
+
+          <div class="editor-meta">
+            <div class="breadcrumbs" id="breadcrumbs">
+              <span class="crumb muted">Nenhum arquivo aberto</span>
+            </div>
+            <div class="editor-meta-right">
+              <span class="meta-pill" id="cursor-pos">Ln 1, Col 1</span>
+              <span class="meta-pill" id="file-lang-pill">plain</span>
+            </div>
+          </div>
+
+          <div class="editor-wrap">
+            <div class="gutter" id="gutter" aria-hidden="true"><span>1</span></div>
+            <textarea id="editor" class="editor" spellcheck="false" placeholder="Abra um arquivo pelo explorador ou crie um novo...&#10;&#10;Dica: use o terminal abaixo para rodar seus comandos (ruby, rails, python, g++, etc.)." disabled></textarea>
+          </div>
+        </div>
+
+        <!-- Terminal -->
+        <section class="terminal-pane panel">
+          <div class="terminal-head">
+            <div class="terminal-head-left">
+              <span class="panel-badge">TERMINAL</span>
+              <span class="terminal-cwd" id="terminal-cwd">~</span>
+            </div>
+            <div class="terminal-head-right">
+              <div class="terminal-presets">
+                <button class="preset-btn" data-cmd="ruby --version" title="Ruby">Ruby</button>
+                <button class="preset-btn" data-cmd="python3 --version" title="Python">Python</button>
+                <button class="preset-btn" data-cmd="g++ --version" title="C++">C++</button>
+                <button class="preset-btn" data-cmd="rails --version" title="Rails">Rails</button>
+              </div>
+              <button class="icon-btn" id="btn-clear-terminal" title="Limpar">Limpar</button>
+              <button class="icon-btn" id="btn-restart-terminal" title="Reiniciar terminal">Reiniciar</button>
+            </div>
+          </div>
+          <div class="terminal-output" id="terminal-output" aria-label="Saída do terminal" tabindex="0"></div>
+          <div class="terminal-input-row">
+            <span class="terminal-prompt">❯</span>
+            <input id="terminal-input" class="terminal-input" type="text" placeholder="Digite um comando e pressione Enter..." autocomplete="off" spellcheck="false" />
+            <button class="btn btn-primary btn-small terminal-send" id="btn-terminal-send">Enviar</button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <footer class="statusbar">
+      <div class="statusbar-left">
+        <span class="status-item" id="status-project">CoffCode</span>
+        <span class="status-sep">•</span>
+        <span class="status-item" id="status-file">Nenhum arquivo</span>
+      </div>
+      <div class="statusbar-right">
+        <span class="status-item">UTF-8</span>
+        <span class="status-sep">•</span>
+        <span class="status-item" id="status-lang">plain text</span>
+        <span class="status-sep">•</span>
+        <span class="status-item cozy">feito para devs</span>
+      </div>
+    </footer>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="main.js"></script>
+</body>
+</html>
