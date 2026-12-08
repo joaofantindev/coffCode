@@ -158,6 +158,31 @@ fn create_dir(path: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn exec_command(cwd: Option<String>, program: String, args: Vec<String>) -> Result<String, String> {
+    let mut cmd = std::process::Command::new(&program);
+    if let Some(cwd) = cwd {
+        let dir = normalize_path(&cwd)?;
+        cmd.current_dir(dir);
+    }
+    cmd.args(&args);
+    let output = cmd.output().map_err(|e| format!("Falha ao executar '{}': {}", program, e))?;
+    let stdout = String::from_utf8_lossy(&output.stdout).to_string();
+    let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+    let code = output.status.code().unwrap_or(-1);
+    let mut combined = String::new();
+    if !stdout.trim().is_empty() { combined.push_str(&stdout); }
+    if !stderr.trim().is_empty() {
+        if !combined.is_empty() { combined.push_str("\n"); }
+        combined.push_str(&stderr);
+    }
+    if output.status.success() {
+        Ok(combined)
+    } else {
+        Err(format!("Comando falhou (código {}): {}", code, combined.trim()))
+    }
+}
+
+#[tauri::command]
 fn terminal_start(app: tauri::AppHandle, state: State<'_, TerminalState>, cwd: Option<String>, cols: Option<u16>, rows: Option<u16>) -> Result<(), String> {
     // encerra sessão anterior se houver
     {
@@ -287,6 +312,7 @@ pub fn run() {
             write_text_file,
             create_file,
             create_dir,
+            exec_command,
             terminal_start,
             terminal_write,
             terminal_resize,
