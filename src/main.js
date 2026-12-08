@@ -581,6 +581,13 @@
         const parent = dirname(pth);
         if (!workspacePath || workspacePath === '(modo navegador)') {
           await openWorkspacePath(parent);
+        } else {
+          // se arquivo está fora do workspace, muda o workspace para o pai
+          const normWs = workspacePath.replace(/\\/g,'/').replace(/\/$/,'');
+          const normP = pth.replace(/\\/g,'/');
+          if (!normP.startsWith(normWs + '/')) {
+            await openWorkspacePath(parent);
+          }
         }
         await openFile(pth);
         closeModal();

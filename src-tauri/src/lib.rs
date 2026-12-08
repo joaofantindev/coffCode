@@ -229,7 +229,7 @@ fn scaffold_project(kind: String, name: String, parent_dir: String) -> Result<Sc
     let project_path = parent.join(safe_name);
     if project_path.exists() { return Err("Já existe uma pasta com esse nome".to_string()); }
 
-    let mut command_output = String::new();
+    let command_output: String;
     let mut main_file: Option<String> = None;
 
     match kind.as_str() {
