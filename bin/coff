@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Launcher simples para o CoffCode
+# Uso:
+#   coff .
+#   coff /caminho/do/projeto
+
+TARGET="${1:-.}"
+if [ "$TARGET" = "." ]; then
+  TARGET="$(pwd)"
+fi
+
+# Resolve caminho absoluto
+if command -v realpath >/dev/null 2>&1; then
+  TARGET="$(realpath "$TARGET")"
+else
+  TARGET="$(cd "$TARGET" && pwd)"
+fi
+
+# Descobre o diretório do app (repo)
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+APP_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+# Tenta usar binário instalado/empacotado se existir
+if command -v coffcode >/dev/null 2>&1; then
+  cd "$TARGET"
+  exec coffcode "$TARGET"
+fi
+
+# Fallback para dev (Tauri)
+if [ -f "$APP_DIR/package.json" ]; then
+  cd "$APP_DIR"
+  # Passa o diretório alvo via env para o app ler no boot
+  COFFCODE_OPEN_PATH="$TARGET" npm run dev -- -- "$TARGET"
+  exit $?
+fi
+
+echo "CoffCode não encontrado. Rode a partir do projeto ou instale o binário." >&2
+exit 1
