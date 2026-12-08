@@ -39,7 +39,16 @@ struct OpenFileResult {
 }
 
 fn normalize_path(path: &str) -> Result<PathBuf, String> {
-    let p = PathBuf::from(path);
+    let expanded = if path.starts_with("~/") {
+        if let Ok(home) = std::env::var("HOME") {
+            format!("{}{}", home, &path[1..])
+        } else {
+            path.to_string()
+        }
+    } else {
+        path.to_string()
+    };
+    let p = PathBuf::from(expanded);
     if p.is_absolute() {
         Ok(p)
     } else {
@@ -47,6 +56,15 @@ fn normalize_path(path: &str) -> Result<PathBuf, String> {
             .map(|cwd| cwd.join(p))
             .map_err(|e| format!("Falha ao resolver diretório atual: {e}"))
     }
+}
+
+#[derive(Serialize)]
+struct CommandResult {
+    ok: bool,
+    code: i32,
+    stdout: String,
+    stderr: String,
+    output: String,
 }
 
 #[tauri::command]
@@ -158,7 +176,18 @@ fn create_dir(path: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn exec_command(cwd: Option<String>, program: String, args: Vec<String>) -> Result<String, String> {
+fn get_home_dir() -> Result<String, String> {
+    std::env::var("HOME").map_err(|_| "Não foi possível obter o diretório HOME".to_string())
+}
+
+#[tauri::command]
+fn path_exists(path: String) -> Result<bool, String> {
+    let p = normalize_path(&path)?;
+    Ok(p.exists())
+}
+
+#[tauri::command]
+fn exec_command(cwd: Option<String>, program: String, args: Vec<String>) -> Result<CommandResult, String> {
     let mut cmd = std::process::Command::new(&program);
     if let Some(cwd) = cwd {
         let dir = normalize_path(&cwd)?;
@@ -175,11 +204,124 @@ fn exec_command(cwd: Option<String>, program: String, args: Vec<String>) -> Resu
         if !combined.is_empty() { combined.push_str("\n"); }
         combined.push_str(&stderr);
     }
-    if output.status.success() {
-        Ok(combined)
-    } else {
-        Err(format!("Comando falhou (código {}): {}", code, combined.trim()))
+    Ok(CommandResult { ok: output.status.success(), code, stdout, stderr, output: combined })
+}
+
+fn run_shell(cwd: Option<String>, script: &str) -> Result<CommandResult, String> {
+    exec_command(cwd, "bash".to_string(), vec!["-lc".to_string(), script.to_string()])
+}
+
+#[derive(Serialize)]
+struct ScaffoldResult {
+    project_path: String,
+    main_file: Option<String>,
+    command_output: String,
+}
+
+#[tauri::command]
+fn scaffold_project(kind: String, name: String, parent_dir: String) -> Result<ScaffoldResult, String> {
+    let safe_name = name.trim();
+    if safe_name.is_empty() { return Err("Nome do projeto é obrigatório".to_string()); }
+    if safe_name.contains('/') || safe_name.contains('\\') { return Err("Nome do projeto inválido".to_string()); }
+
+    let parent = normalize_path(&parent_dir)?;
+    fs::create_dir_all(&parent).map_err(|e| e.to_string())?;
+    let project_path = parent.join(safe_name);
+    if project_path.exists() { return Err("Já existe uma pasta com esse nome".to_string()); }
+
+    let mut command_output = String::new();
+    let mut main_file: Option<String> = None;
+
+    match kind.as_str() {
+        "rails" => {
+            let script = format!("rails new {}", shell_escape(safe_name));
+            let res = run_shell(Some(parent.to_string_lossy().to_string()), &script)?;
+            command_output = res.output.clone();
+            if !res.ok { return Err(format!("Falha ao criar projeto Rails: {}", res.output.trim())); }
+            let mf = project_path.join("app").join("controllers").join("application_controller.rb");
+            if mf.exists() { main_file = Some(mf.to_string_lossy().to_string()); }
+            else {
+                let readme = project_path.join("README.md");
+                if readme.exists() { main_file = Some(readme.to_string_lossy().to_string()); }
+            }
+        }
+        "ruby" => {
+            let script = format!("mkdir -p {}", shell_escape(safe_name));
+            let res = run_shell(Some(parent.to_string_lossy().to_string()), &script)?;
+            command_output = res.output.clone();
+            if !res.ok { return Err(format!("Falha ao criar projeto Ruby: {}", res.output.trim())); }
+            fs::create_dir_all(project_path.join("lib")).map_err(|e| e.to_string())?;
+            let main = project_path.join("main.rb");
+            fs::write(&main, "puts \"Olá, Ruby!\"\n").map_err(|e| e.to_string())?;
+            let gemfile = project_path.join("Gemfile");
+            fs::write(&gemfile, "source \"https://rubygems.org\"\n\n# gem \"rails\"\n").map_err(|e| e.to_string())?;
+            main_file = Some(main.to_string_lossy().to_string());
+        }
+        "python" => {
+            let script = format!("mkdir -p {}", shell_escape(safe_name));
+            let res = run_shell(Some(parent.to_string_lossy().to_string()), &script)?;
+            command_output = res.output.clone();
+            if !res.ok { return Err(format!("Falha ao criar projeto Python: {}", res.output.trim())); }
+            let main = project_path.join("main.py");
+            fs::write(&main, "def main():\n    print(\"Olá, Python!\")\n\n\nif __name__ == \"__main__\":\n    main()\n").map_err(|e| e.to_string())?;
+            let req = project_path.join("requirements.txt");
+            fs::write(&req, "# dependências\n").map_err(|e| e.to_string())?;
+            main_file = Some(main.to_string_lossy().to_string());
+        }
+        "cpp" => {
+            let script = format!("mkdir -p {}", shell_escape(safe_name));
+            let res = run_shell(Some(parent.to_string_lossy().to_string()), &script)?;
+            command_output = res.output.clone();
+            if !res.ok { return Err(format!("Falha ao criar projeto C++: {}", res.output.trim())); }
+            let main = project_path.join("main.cpp");
+            fs::write(&main, "#include <iostream>\n\nint main() {\n    std::cout << \"Olá, C++!\" << std::endl;\n    return 0;\n}\n").map_err(|e| e.to_string())?;
+            let cmake = project_path.join("CMakeLists.txt");
+            let cmake_content = format!("cmake_minimum_required(VERSION 3.16)\nproject({} LANGUAGES CXX)\n\nset(CMAKE_CXX_STANDARD 17)\nadd_executable(app main.cpp)\n", safe_name);
+            fs::write(&cmake, cmake_content).map_err(|e| e.to_string())?;
+            main_file = Some(main.to_string_lossy().to_string());
+        }
+        _ => return Err("Tipo de projeto inválido. Use: ruby, rails, python ou cpp".to_string()),
     }
+
+    Ok(ScaffoldResult {
+        project_path: project_path.to_string_lossy().to_string(),
+        main_file,
+        command_output,
+    })
+}
+
+fn shell_escape(s: &str) -> String {
+    // escape simples para uso em bash -lc com aspas simples
+    format!("'{}'", s.replace("'", "'\''"))
+}
+
+#[tauri::command]
+fn scaffold_file(kind: String, name: String, dir: String) -> Result<String, String> {
+    let safe_name = name.trim();
+    if safe_name.is_empty() { return Err("Nome do arquivo é obrigatório".to_string()); }
+    let base = normalize_path(&dir)?;
+    fs::create_dir_all(&base).map_err(|e| e.to_string())?;
+
+    let filename = match kind.as_str() {
+        "ruby" => if safe_name.ends_with(".rb") { safe_name.to_string() } else { format!("{}.rb", safe_name) },
+        "python" => if safe_name.ends_with(".py") { safe_name.to_string() } else { format!("{}.py", safe_name) },
+        "cpp" => if safe_name.ends_with(".cpp") || safe_name.ends_with(".cc") || safe_name.ends_with(".h") || safe_name.ends_with(".hpp") { safe_name.to_string() } else { format!("{}.cpp", safe_name) },
+        "rails" => if safe_name.ends_with(".rb") { safe_name.to_string() } else { format!("{}.rb", safe_name) },
+        _ => safe_name.to_string(),
+    };
+
+    let path = base.join(&filename);
+    if path.exists() { return Err("Arquivo já existe".to_string()); }
+
+    let content = match kind.as_str() {
+        "ruby" | "rails" => "puts \"Olá, Ruby!\"\n",
+        "python" => "print(\"Olá, Python!\")\n",
+        "cpp" => "#include <iostream>\n\nint main() {\n    std::cout << \"Olá, C++!\" << std::endl;\n    return 0;\n}\n",
+        _ => "",
+    };
+
+    fs::write(&path, content).map_err(|e| e.to_string())?;
+    Ok(path.to_string_lossy().to_string())
 }
 
 #[tauri::command]
@@ -307,12 +449,16 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
             get_launch_cwd,
+            get_home_dir,
+            path_exists,
             list_dir,
             read_text_file,
             write_text_file,
             create_file,
             create_dir,
             exec_command,
+            scaffold_project,
+            scaffold_file,
             terminal_start,
             terminal_write,
             terminal_resize,
