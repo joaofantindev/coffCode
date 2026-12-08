@@ -207,8 +207,27 @@ fn exec_command(cwd: Option<String>, program: String, args: Vec<String>) -> Resu
     Ok(CommandResult { ok: output.status.success(), code, stdout, stderr, output: combined })
 }
 
+fn default_shell() -> String {
+    std::env::var("SHELL").unwrap_or_else(|_| "/bin/bash".to_string())
+}
+
+fn shell_command_args(script: &str) -> Vec<String> {
+    let shell = default_shell();
+    let name = std::path::Path::new(&shell)
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("");
+    // fish usa -c, bash/zsh/sh usam -lc para carregar contexto de login
+    if name == "fish" {
+        vec!["-c".to_string(), script.to_string()]
+    } else {
+        vec!["-lc".to_string(), script.to_string()]
+    }
+}
+
 fn run_shell(cwd: Option<String>, script: &str) -> Result<CommandResult, String> {
-    exec_command(cwd, "bash".to_string(), vec!["-lc".to_string(), script.to_string()])
+    let shell = default_shell();
+    exec_command(cwd, shell, shell_command_args(script))
 }
 
 #[derive(Serialize)]
@@ -325,7 +344,7 @@ fn scaffold_file(kind: String, name: String, dir: String) -> Result<String, Stri
 }
 
 #[tauri::command]
-fn terminal_start(app: tauri::AppHandle, state: State<'_, TerminalState>, cwd: Option<String>, cols: Option<u16>, rows: Option<u16>) -> Result<(), String> {
+fn terminal_start(app: tauri::AppHandle, state: State<'_, TerminalState>, cwd: Option<String>, cols: Option<u16>, rows: Option<u16>) -> Result<String, String> {
     // encerra sessão anterior se houver
     {
         let mut child_guard = state.child.lock().map_err(|_| "Lock do terminal falhou")?;
@@ -352,17 +371,22 @@ fn terminal_start(app: tauri::AppHandle, state: State<'_, TerminalState>, cwd: O
         })
         .map_err(|e| e.to_string())?;
 
-    let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/bash".to_string());
-    let mut cmd = CommandBuilder::new(shell);
+    let shell = default_shell();
+    let mut cmd = CommandBuilder::new(shell.clone());
+    // Sessão interativa de login (carrega perfil do usuário)
+    cmd.arg("-l");
     if let Some(cwd) = cwd {
         let dir = normalize_path(&cwd)?;
         cmd.cwd(dir);
     } else if let Ok(current) = std::env::current_dir() {
         cmd.cwd(current);
     }
-    // Ambiente básico
+    // Ambiente básico para terminal interativo
     cmd.env("TERM", "xterm-256color");
     cmd.env("COLORTERM", "truecolor");
+    if std::env::var("LANG").is_err() {
+        cmd.env("LANG", "C.UTF-8");
+    }
 
     let child = pair.slave.spawn_command(cmd).map_err(|e| e.to_string())?;
     drop(pair.slave);
@@ -399,7 +423,7 @@ fn terminal_start(app: tauri::AppHandle, state: State<'_, TerminalState>, cwd: O
         let _ = app_handle.emit("terminal-exit", "exit");
     });
 
-    Ok(())
+    Ok(shell)
 }
 
 #[tauri::command]
