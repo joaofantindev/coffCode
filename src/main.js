@@ -287,21 +287,19 @@
       terminalCwdEl.textContent = '~';
       statusProjectEl.textContent = 'Preview';
       renderTreeMessage('Execute no app Tauri para acessar o sistema de arquivos.');
-      return;
+      return { loaded: false };
     }
-    try {
-      workspacePath = await tauriInvoke('get_launch_cwd');
-    } catch (e) {
-      workspacePath = '.';
-    }
-    const name = basename(workspacePath) || 'projeto';
-    workspaceNameEl.textContent = name;
-    workspacePathEl.textContent = workspacePath;
-    terminalCwdEl.textContent = workspacePath;
-    statusProjectEl.textContent = name;
-    document.title = `CoffCode — ${name}`;
-    expandedDirs.add(workspacePath);
-    await refreshTree();
+
+    // Não abre pasta automaticamente ao iniciar.
+    // Só carrega workspace quando o usuário abrir/criar projeto/pasta.
+    workspacePath = '';
+    workspaceNameEl.textContent = 'Nenhum projeto aberto';
+    workspacePathEl.textContent = 'Abra um projeto para começar';
+    terminalCwdEl.textContent = '~';
+    statusProjectEl.textContent = 'Sem projeto';
+    document.title = 'CoffCode';
+    renderTreeMessage('Nenhum projeto aberto. Use a tela inicial para criar ou abrir um projeto.');
+    return { loaded: false };
   }
 
   function renderTreeMessage(msg) {
@@ -335,6 +333,10 @@
 
   async function refreshTree() {
     if (!invoke) return;
+    if (!workspacePath || workspacePath === '(modo navegador)') {
+      renderTreeMessage('Nenhum projeto aberto. Use a tela inicial para criar ou abrir um projeto.');
+      return;
+    }
     try {
       tree = await buildTree(workspacePath);
       renderTree();
@@ -876,8 +878,9 @@
     appendTerminal('Iniciando terminal do sistema...', 'term-dim');
     appendTerminal('\n');
     try {
+      const cwd = (workspacePath && workspacePath !== '(modo navegador)') ? workspacePath : null;
       const shell = await tauriInvoke('terminal_start', {
-        cwd: workspacePath || null,
+        cwd,
         cols: 100,
         rows: 24
       });
@@ -1186,28 +1189,15 @@
     }
 
     await loadWorkspace();
-    const restored = await restoreOpenFiles();
-
-    // Se nenhum arquivo foi restaurado, tenta abrir algo útil
-    if (invoke && openFiles.length === 0 && tree.length > 0) {
-      const firstFile = tree.find(n => !n.is_dir);
-      if (firstFile) {
-        await openFile(firstFile.path);
-      }
-    }
-
+    // Não restaura arquivos automaticamente: a tela inicial decide o fluxo.
+    openFiles = [];
+    activeFilePath = null;
     renderTabs();
     renderEditor();
 
     await setupTauriListeners();
+    // Terminal inicia no HOME (ou cwd do app) sem forçar projeto
     await startTerminal();
-
-    // Sugestão inicial de tema pela linguagem ativa (se não salvo)
-    const saved = loadState();
-    if (!saved.theme) {
-      const f = getActiveFile();
-      if (f) syncThemeWithFile(f);
-    }
 
     // Tela inicial ao iniciar
     showWelcome(true);
