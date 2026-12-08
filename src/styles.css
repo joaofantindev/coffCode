@@ -513,8 +513,18 @@ p, h1, h2, h3 { margin: 0; }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   max-width: 420px;
 }
-.terminal-head-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.terminal-head-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-left: auto; }
 .terminal-presets { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.terminal-action-btn {
+  min-width: 108px;
+  padding: 10px 16px;
+  justify-content: center;
+}
+@media (max-width: 700px) {
+  .terminal-head { align-items: flex-start; }
+  .terminal-head-right { width: 100%; margin-left: 0; }
+  .terminal-action-btn { flex: 1; min-width: 0; }
+}
 .preset-btn {
   padding: 7px 10px;
   border-radius: 10px;
